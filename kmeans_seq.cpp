@@ -27,7 +27,13 @@ namespace {
     }
 }
 
-KMeansResult kmeans_seq(const Dataset& ds, const std::vector<float>& init_centroids, uint32_t K, int max_iters , bool early_exit) {
+KMeansResult kmeans_seq(
+    const Dataset& ds,
+    const std::vector<float>& init_centroids,
+    uint32_t K,
+    int max_iters,
+    bool early_exit)
+{
     using Clock = std::chrono::steady_clock;
 
     const uint32_t N = ds.N;
@@ -108,7 +114,7 @@ KMeansResult kmeans_seq(const Dataset& ds, const std::vector<float>& init_centro
                 float* c = &res.centroids[static_cast<std::size_t>(k) * D];
                 const double* s = &sums[static_cast<std::size_t>(k) * D];
                 for (uint32_t d = 0; d < D; ++d) {
-                    c[d] = static_cast<float>(s[d] * inv_count); // TODO: verify if really speedup the computation
+                    c[d] = static_cast<float>(s[d] * inv_count); // Verify if really speedup the computation
                 }
             }
         }

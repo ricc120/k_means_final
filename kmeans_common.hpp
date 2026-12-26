@@ -72,7 +72,7 @@ inline std::vector<float> init_centroids_forgy(const Dataset& ds, uint32_t K, ui
     std::mt19937 rng(seed); // Mersenne Twister algorithm
     std::uniform_int_distribution<uint32_t> dist(0, ds.N - 1);
 
-    std::unordered_set<uint32_t> indices; //TODO: different permutations of centroids depending on compilers, could it affect the comparison?
+    std::unordered_set<uint32_t> indices; // Verify if different permutations of centroids depending on compilers, could it affect the comparison?
     indices.reserve(K * 2); // Avoids rehash, making duplicated searches faster
     while (indices.size() < K) {
         indices.insert(dist(rng));
