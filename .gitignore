@@ -3,7 +3,7 @@
 
 # Cartelle di compilazione di CMake
 cmake-build-*/
-build-/
+build-*/
 
 # Eseguibili e file oggettos
 *.exe

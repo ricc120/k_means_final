@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(k_means_final LANGUAGES CXX CUDA)
+project(k_means_final LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,8 +10,7 @@ add_executable(k_means_final main.cpp
         kmeans_common.hpp
         kmeans_seq.hpp
         kmeans_seq.cpp
-        kmeans_cuda.cuh
-        kmeans_cuda.cu)
+        kmeans_cuda.cuh)
 
 # Avoids that nvcc doesn't allow C++ flags
 target_compile_options(k_means_final PRIVATE

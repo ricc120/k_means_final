@@ -101,7 +101,7 @@ inline void save_result_bin(const std::string& labels_path, const std::string& c
              static_cast<std::streamsize>(res.labels.size() * sizeof(int)));
 
     std::ofstream file_centroids(centroids_path, std::ios::binary);
-    if (!file_labels.is_open()) {
+    if (!file_centroids.is_open()) {
         throw std::runtime_error("Cannot open centroids file: " + centroids_path);
     }
     file_centroids.write(reinterpret_cast<const char*>(res.centroids.data()),
