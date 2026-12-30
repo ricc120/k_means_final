@@ -284,68 +284,77 @@ int main(int argc, char** argv) {
             }
         }
 
-        // CUDA Naive (AoS)
+        // CUDA parallel
         if (cfg.mode == "cuda" || cfg.mode == "both") {
 #ifdef USE_CUDA
-            std::vector<double> totals, assigns, updates, h2ds, trs,d2hs;
-            totals.reserve(cfg.runs);
-            assigns.reserve(cfg.runs);
-            updates.reserve(cfg.runs);
-            h2ds.reserve(cfg.runs);
-            trs.reserve(cfg.runs);
-            d2hs.reserve(cfg.runs);
+auto run_cuda = [&](const std::string& name, auto fn) {
+    std::vector<double> totals, assigns, updates, h2ds, trs, d2hs;
+    totals.reserve(cfg.runs);
+    assigns.reserve(cfg.runs);
+    updates.reserve(cfg.runs);
+    h2ds.reserve(cfg.runs);
+    trs.reserve(cfg.runs);
+    d2hs.reserve(cfg.runs);
 
-            KMeansResult last_gpu;
-            for (int r = 0; r < cfg.warmup + cfg.runs; ++r) {
-                CudaTransferStats xfer;
-                last_gpu = kmeans_cuda_naive(
-                    ds, init_centroids, K, cfg.max_iters, cfg.early_exit, cfg.block_size, &xfer);
-                if (r >= cfg.warmup) {
-                    totals.push_back(last_gpu.total_ms);
-                    assigns.push_back(last_gpu.assign_ms);
-                    updates.push_back(last_gpu.update_ms);
-                    h2ds.push_back(xfer.h2d_ms);
-                    trs.push_back(xfer.transpose_ms);
-                    d2hs.push_back(xfer.d2h_ms);
-                }
-            }
+    KMeansResult last_gpu;
+    for (int r = 0; r < cfg.warmup + cfg.runs; ++r) {
+        CudaTransferStats xfer;
+        last_gpu = fn(ds, init_centroids, K, cfg.max_iters, cfg.early_exit, cfg.block_size, &xfer);
+        if (r >= cfg.warmup) {
+            totals.push_back(last_gpu.total_ms);
+            assigns.push_back(last_gpu.assign_ms);
+            updates.push_back(last_gpu.update_ms);
+            h2ds.push_back(xfer.h2d_ms);
+            trs.push_back(xfer.transpose_ms);
+            d2hs.push_back(xfer.d2h_ms);
+        }
+    }
 
-            const Stats gpu_total  = compute_stats(totals);
-            const Stats gpu_assign = compute_stats(assigns);
-            const Stats gpu_update = compute_stats(updates);
-            const Stats gpu_h2d    = compute_stats(h2ds);
-            const Stats gpu_tr     = compute_stats(trs);
-            const Stats gpu_d2h    = compute_stats(d2hs);
-            const double e2e_mean  = gpu_h2d.mean + gpu_total.mean + gpu_d2h.mean;
+    const Stats gpu_total = compute_stats(totals);
+    const Stats gpu_assign = compute_stats(assigns);
+    const Stats gpu_update = compute_stats(updates);
+    const Stats gpu_h2d = compute_stats(h2ds);
+    const Stats gpu_tr = compute_stats(trs);
+    const Stats gpu_d2h = compute_stats(d2hs);
+    const double e2e_mean = gpu_h2d.mean + gpu_tr.mean + gpu_total.mean + gpu_d2h.mean;
 
-            print_stats("CUDA Naive (AoS)", gpu_total, gpu_assign, gpu_update,
-                        last_gpu.iterations, last_gpu.sse);
-            std::cout << std::fixed << std::setprecision(4);
-            std::cout << "  H2D copy : " << gpu_h2d.mean << " ms\n";
-            if (gpu_tr.mean > 0.0) {
-                std::cout << "  Transpose: " << gpu_tr.mean << " ms\n";
-            }
-            std::cout << "  D2H copy : " << gpu_d2h.mean << " ms\n";
-            std::cout << "  E2E mean : " << e2e_mean << " ms (H2D + loop + D2H)\n";
+    print_stats(name, gpu_total, gpu_assign, gpu_update,
+                last_gpu.iterations, last_gpu.sse);
+    std::cout << std::fixed << std::setprecision(4);
+    std::cout << "  H2D copy : " << gpu_h2d.mean << " ms\n";
+    if (gpu_tr.mean > 0.0) {
+        std::cout << "  Transpose: " << gpu_tr.mean << " ms\n";
+    }
+    std::cout << "  D2H copy : " << gpu_d2h.mean << " ms\n";
+    std::cout << "  E2E mean : " << e2e_mean << " ms (H2D + transpose + loop + D2H)\n";
 
-            if (cfg.mode == "both") {
-                if (gpu_total.mean > 0.0 && e2e_mean > 0.0) {
-                    std::cout << std::setprecision(2);
-                    std::cout << "\nSpeedup (loop only) : " << (seq_total.mean / gpu_total.mean) << "x\n";
-                    std::cout << "Speedup (end-to-end): " << (seq_total.mean / e2e_mean) << "x\n";
-                }
-                print_validation(last_seq, last_gpu, ds.N);
-            }
+    if (cfg.mode == "both") {
+        if (gpu_total.mean > 0.0 && e2e_mean > 0.0) {
+            std::cout << std::setprecision(2);
+            std::cout << "\nSpeedup (loop only) : " << (seq_total.mean / gpu_total.mean) << "x\n";
+            std::cout << "Speedup (end-to-end): " << (seq_total.mean / e2e_mean) << "x\n";
+        }
+        print_validation(last_seq, last_gpu, ds.N);
+    }
 
-            if (!cfg.csv_path.empty()) {
-                append_csv(cfg.csv_path, "cuda_naive", ds, K, cfg,
-                           gpu_total, gpu_assign, gpu_update,
-                           gpu_h2d.mean, gpu_tr.mean, gpu_d2h.mean, last_gpu.iterations, last_gpu.sse);
-            }
-            if (cfg.save_out) {
-                save_result_bin("labels_cuda_naive.bin", "centroids_cuda_naive.bin", last_gpu);
-                std::cout << "Saved: labels_cuda_naive.bin, centroids_cuda_naive.bin\n";
-            }
+    if (!cfg.csv_path.empty()) {
+        append_csv(cfg.csv_path, name, ds, K, cfg,
+                   gpu_total, gpu_assign, gpu_update,
+                   gpu_h2d.mean, gpu_tr.mean, gpu_d2h.mean,
+                   last_gpu.iterations, last_gpu.sse);
+    }
+    if (cfg.save_out) {
+        save_result_bin("labels_" + name + ".bin", "centroids_" + name + ".bin", last_gpu);
+        std::cout << "Saved: labels_" << name << ".bin, centroids_" << name << ".bin\n";
+    }
+};
+
+if (cfg.variant == "naive" || cfg.variant == "all") {
+    run_cuda("cuda_naive", kmeans_cuda_naive);
+}
+if (cfg.variant == "soa" || cfg.variant == "all") {
+    run_cuda("cuda_soa", kmeans_cuda_soa);
+}
 #else
             std::cout << "\n[INFO] Build only on CPU (USE_CUDA not defined).\n";
             if (cfg.mode == "cuda") {
