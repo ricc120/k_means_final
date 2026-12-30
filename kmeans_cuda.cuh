@@ -12,10 +12,20 @@
 
 struct CudaTransferStats {
     double h2d_ms = 0.0; // Host to Device (points and centroids copy)
+    double transpose_ms = 0.0; // AoS to SoA (only on GPU)
     double d2h_ms = 0.0; // Device to Host (final labels and centroids copy)
 };
 
 KMeansResult kmeans_cuda_naive(
+    const Dataset& ds,
+    const std::vector<float>& init_centroids,
+    uint32_t K,
+    int max_iters,
+    bool early_exit,
+    int block_size = 256,
+    CudaTransferStats* transfer_stats = nullptr);
+
+KMeansResult kmeans_cuda_soa(
     const Dataset& ds,
     const std::vector<float>& init_centroids,
     uint32_t K,
