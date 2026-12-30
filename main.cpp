@@ -81,7 +81,7 @@ namespace {
             else if (arg == "--mode") cfg.mode = next_val(i);
             else if (arg == "--csv") cfg.csv_path = next_val(i);
             else if (arg == "--save-out") cfg.save_out = (std::stoi(next_val(i)) != 0);
-            else if (arg == "variant") cfg.variant = (next_val(i));
+            else if (arg == "--variant") cfg.variant = (next_val(i));
             else throw std::invalid_argument("Flag unknown: " + arg);
         }
 
