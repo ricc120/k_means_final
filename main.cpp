@@ -55,7 +55,7 @@ namespace {
             << "  --mode <m> cpu | cuda | both (default: both)\n"
             << "  --csv <file.csv> Saves the results in a CSV\n"
             << "  --save-out <0|1> Saves labels/centroids .bin (default: 0)\n"
-            << "  --variant <v> CUDA Variant: naive | soa | all (default: naive)\n";
+            << "  --variant <v> CUDA Variant: naive | soa | soa_shared_memory | all (default: naive)\n";
     }
 
     Config parse_args(int argc, char** argv) {
@@ -100,8 +100,8 @@ namespace {
         if (cfg.mode != "cpu" && cfg.mode != "cuda" && cfg.mode != "both") {
             throw std::invalid_argument("--mode must be cpu, cuda or both");
         }
-        if (cfg.variant != "naive" && cfg.variant != "soa" && cfg.variant != "all") {
-            throw std::invalid_argument("--variant must be naive, soa or all");
+        if (cfg.variant != "naive" && cfg.variant != "soa" && cfg.variant != "soa_shared_memory" && cfg.variant != "all") {
+            throw std::invalid_argument("--variant must be naive, soa, soa_shared_memory or all");
         }
         return cfg;
     }
@@ -326,8 +326,8 @@ auto run_cuda = [&](const std::string& name, auto fn) {
         std::cout << "  Transpose: " << gpu_tr.mean << " ms\n";
     }
     std::cout << "  D2H copy : " << gpu_d2h.mean << " ms\n";
-    std::cout << "  E2E mean : " << e2e_mean << " ms (H2D + transpose + loop + D2H)\n";
-
+    std::cout << "  E2E mean : " << e2e_mean << " ms"
+              << (gpu_tr.mean > 0.0 ? " (H2D + transpose + loop + D2H)\n" : " (H2D + loop + D2H)\n");
     if (cfg.mode == "both") {
         if (gpu_total.mean > 0.0 && e2e_mean > 0.0) {
             std::cout << std::setprecision(2);
@@ -354,6 +354,9 @@ if (cfg.variant == "naive" || cfg.variant == "all") {
 }
 if (cfg.variant == "soa" || cfg.variant == "all") {
     run_cuda("cuda_soa", kmeans_cuda_soa);
+}
+if (cfg.variant == "soa_shared_memory" || cfg.variant == "all") {
+    run_cuda("cuda_soa_shared_memory", kmeans_cuda_soa_shared_memory);
 }
 #else
             std::cout << "\n[INFO] Build only on CPU (USE_CUDA not defined).\n";

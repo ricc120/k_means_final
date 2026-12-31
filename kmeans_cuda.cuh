@@ -33,4 +33,13 @@ KMeansResult kmeans_cuda_soa(
     bool early_exit,
     int block_size = 256,
     CudaTransferStats* transfer_stats = nullptr);
+
+KMeansResult kmeans_cuda_soa_shared_memory(
+    const Dataset& ds,
+    const std::vector<float>& init_centroids,
+    uint32_t K,
+    int max_iters,
+    bool early_exit,
+    int block_size = 256,
+    CudaTransferStats* transfer_stats = nullptr);
 #endif //K_MEANS_FINAL_KMEANS_CUDA_CUH
